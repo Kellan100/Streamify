@@ -1,43 +1,48 @@
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import NavBar from "./components/NavBar";
 import MovieList from "./components/MovieList";
+import { useEffect } from "react";
+
+const API_KEY = "e0d6476054af85ca675d06f95fe7ea75";
+const BASE_URL = "https://api.themoviedb.org/3";
+const IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
 
 function App() {
   const [movies, setMovies] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [darkMode, setDarkMode] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const API_KEY = "e0d6476054af85ca675d06f95fe7ea75";
-  const BASE_URL = "https://api.themoviedb.org/3";
-  const IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
-
-  async function fetchPopularMovies() {
+  const fetchPopularMovies = async () => {
     setLoading(true);
     setError(null);
     try {
       const res = await fetch(`${BASE_URL}/movie/popular?api_key=${API_KEY}`);
       if (!res.ok) throw new Error("Failed to fetch movies");
       const data = await res.json();
-      setMovies(data.results);
+      setMovies(data.results || []);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
-  }
-
+  };
   useEffect(() => {
-    fetchPopularMovies();
+    const timer = setTimeout(() => {
+      fetchPopularMovies();
+    }, 0);
+
+    return () => clearTimeout(timer);
   }, []);
 
   const handleSearch = async (query) => {
     setSearchQuery(query);
 
     if (!query.trim()) {
-      fetchPopularMovies();
+      setMovies([]);
+      setError(null);
       return;
     }
 
@@ -49,7 +54,7 @@ function App() {
       );
       if (!res.ok) throw new Error("Failed to search movies");
       const data = await res.json();
-      setMovies(data.results);
+      setMovies(data.results || []);
     } catch (err) {
       setError(err.message);
     } finally {
@@ -73,6 +78,7 @@ function App() {
         onSelectMovie={setSelectedMovie}
         darkMode={darkMode}
         onToggleTheme={toggleTheme}
+        onLoadPopular={fetchPopularMovies}
       />
 
       <main className="max-w-7xl mx-auto px-8 py-8">
@@ -80,6 +86,13 @@ function App() {
           <h2 className="text-3xl font-bold tracking-wide border-l-4 border-red-500 pl-3">
             Explore Movies
           </h2>
+          <button
+            type="button"
+            onClick={fetchPopularMovies}
+            className="text-sm bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
+          >
+            Popular Movies
+          </button>
         </div>
 
         {loading && (
