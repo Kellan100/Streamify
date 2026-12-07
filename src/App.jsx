@@ -41,8 +41,8 @@ function App() {
     setSearchQuery(query);
 
     if (!query.trim()) {
-      setMovies([]);
       setError(null);
+      fetchPopularMovies();
       return;
     }
 
