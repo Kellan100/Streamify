@@ -1,7 +1,6 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import NavBar from "./components/NavBar";
 import MovieList from "./components/MovieList";
-import { useEffect } from "react";
 
 const API_KEY = "e0d6476054af85ca675d06f95fe7ea75";
 const BASE_URL = "https://api.themoviedb.org/3";
@@ -9,29 +8,52 @@ const IMAGE_BASE_URL = "https://image.tmdb.org/t/p/w500";
 
 function App() {
   const [movies, setMovies] = useState([]);
+  const [category, setCategory] = useState("popular"); 
+  const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(null);
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [darkMode, setDarkMode] = useState(true);
   const [searchQuery, setSearchQuery] = useState("");
 
-  const fetchPopularMovies = async () => {
+  const fetchMoviesByCategory = async (
+    nextCategory = "popular",
+    targetPage = 1,
+    { append = false } = {}
+  ) => {
     setLoading(true);
     setError(null);
+    setSearchQuery("");
+
+    const endpoint =
+      nextCategory === "top_rated" ? "movie/top_rated" : "movie/popular";
+
     try {
-      const res = await fetch(`${BASE_URL}/movie/popular?api_key=${API_KEY}`);
+      const res = await fetch(
+        `${BASE_URL}/${endpoint}?api_key=${API_KEY}&page=${targetPage}`
+      );
       if (!res.ok) throw new Error("Failed to fetch movies");
       const data = await res.json();
-      setMovies(data.results || []);
+      const incoming = data.results || [];
+
+      setMovies((prev) => {
+        if (!append) return incoming;
+        const seen = new Set(prev.map((m) => m.id));
+        return [...prev, ...incoming.filter((m) => !seen.has(m.id))];
+      });
+
+      setCategory(nextCategory);
+      setPage(targetPage);
     } catch (err) {
       setError(err.message);
     } finally {
       setLoading(false);
     }
   };
+
   useEffect(() => {
     const timer = setTimeout(() => {
-      fetchPopularMovies();
+      fetchMoviesByCategory("popular", 1);
     }, 0);
 
     return () => clearTimeout(timer);
@@ -42,7 +64,7 @@ function App() {
 
     if (!query.trim()) {
       setError(null);
-      fetchPopularMovies();
+      fetchMoviesByCategory(category, 1);
       return;
     }
 
@@ -50,7 +72,7 @@ function App() {
     setError(null);
     try {
       const res = await fetch(
-        `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`,
+        `${BASE_URL}/search/movie?api_key=${API_KEY}&query=${encodeURIComponent(query)}`
       );
       if (!res.ok) throw new Error("Failed to search movies");
       const data = await res.json();
@@ -66,6 +88,12 @@ function App() {
     setDarkMode((prev) => !prev);
   };
 
+  const headingTitle = searchQuery.trim()
+    ? `Search Results for "${searchQuery.trim()}"`
+    : category === "top_rated"
+    ? "Top Rated Movies"
+    : "Popular Movies";
+
   return (
     <div
       className={`min-h-screen relative transition-colors ${
@@ -78,21 +106,56 @@ function App() {
         onSelectMovie={setSelectedMovie}
         darkMode={darkMode}
         onToggleTheme={toggleTheme}
-        onLoadPopular={fetchPopularMovies}
+        onLoadPopular={() => fetchMoviesByCategory("popular", 1)}
       />
 
       <main className="max-w-7xl mx-auto px-8 py-8">
-        <div className="flex justify-between items-center mb-6">
+        <div className="flex flex-wrap justify-between items-center gap-4 mb-6">
           <h2 className="text-3xl font-bold tracking-wide border-l-4 border-red-500 pl-3">
-            Explore Movies
+            {headingTitle}
           </h2>
-          <button
-            type="button"
-            onClick={fetchPopularMovies}
-            className="text-sm bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg font-medium transition-colors"
-          >
-            Popular Movies
-          </button>
+
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() =>
+                fetchMoviesByCategory(
+                  "popular",
+                  category === "popular" && !searchQuery.trim() ? page + 1 : 1,
+                  { append: category === "popular" && !searchQuery.trim() }
+                )
+              }
+              className={`text-sm px-4 py-2 rounded-lg font-medium transition-colors ${
+                category === "popular" && !searchQuery.trim()
+                  ? "bg-red-600 hover:bg-red-700 text-white"
+                  : darkMode
+                  ? "bg-gray-800 hover:bg-gray-700 text-gray-200"
+                  : "bg-gray-200 hover:bg-gray-300 text-gray-800"
+              }`}
+            >
+              Popular Movies
+            </button>
+
+            <button
+              type="button"
+              onClick={() =>
+                fetchMoviesByCategory(
+                  "top_rated",
+                  category === "top_rated" && !searchQuery.trim() ? page + 1 : 1,
+                  { append: category === "top_rated" && !searchQuery.trim() }
+                )
+              }
+              className={`text-sm px-4 py-2 rounded-lg font-medium transition-colors ${
+                category === "top_rated" && !searchQuery.trim()
+                  ? "bg-red-600 hover:bg-red-700 text-white"
+                  : darkMode
+                  ? "bg-gray-800 hover:bg-gray-700 text-gray-200"
+                  : "bg-gray-200 hover:bg-gray-300 text-gray-800"
+              }`}
+            >
+              Top Rated
+            </button>
+          </div>
         </div>
 
         {loading && (
